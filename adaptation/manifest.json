@@ -17,6 +17,14 @@
       "versionCode": 73932,
       "revision": 3,
       "sha256": "7007a66c77c4b1d792b64bbe0df1328c3f071eda58d271f3eeab511945caaf98"
+    },
+    {
+      "file": "gp-7.4.7.32-h004.json",
+      "packageName": "com.phoenix.read",
+      "versionName": "7.4.7.32",
+      "versionCode": 74732,
+      "revision": 4,
+      "sha256": "9c31ba70a52613fa96bdc723fecaef94affa3b83c1cded197b86684e9bdb48ab"
     }
   ]
 }

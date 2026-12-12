@@ -78,7 +78,7 @@ class ProfileV2Test {
     }
 
     @Test fun allBuiltinSignaturesAgreeWithModuleBindingsAndCurrentContract() {
-        for (file in listOf("gp-7.3.2.32-h002.json","gp-7.3.9.32-h003.json")) {
+        for (file in listOf("gp-7.3.2.32-h002.json","gp-7.3.9.32-h003.json","gp-7.4.7.32-h004.json")) {
             val profile=ProfileJson.parse(RuntimeEnvironment.getApplication().assets.open("adaptation/$file").bufferedReader().use { it.readText() })
             for (f in profile.features.filter { it.outcome=="PASS" }) {
                 val expected=FeatureContracts.expected(f.id,profile.names)
@@ -87,6 +87,17 @@ class ProfileV2Test {
             }
         }
         assertTrue(ProfileJson.parse(raw()).features.all { it.outcome=="PASS" })
+    }
+
+    @Test fun rightPanelFieldCanBeRenamedButItsOwnerAndTypeCannotChange() {
+        val profile = ProfileJson.parse(raw())
+        val requirement = FeatureContracts.expected("comments", profile.names).single { it.key == "rightView" }
+        val prefix = requirement.owner + "->"
+        val type = "Lcom/dragon/read/component/shortvideo/impl/rightview/ShortSeriesRightView;"
+        for (field in listOf("p", "k")) assertTrue(requirement.matches(DexMember.parse("field", "$prefix$field:$type")))
+        assertFalse(requirement.matches(DexMember.parse("field", "${prefix}k:Landroid/view/View;")))
+        assertFalse(requirement.matches(DexMember.parse("field", "Lother/Agency;->k:$type")))
+        assertFalse(requirement.matches(DexMember.parse("method", "${prefix}k()$type")))
     }
 
     @Test fun descriptorsVerifyExactReturnFieldTypeArraysAndInheritedMembersWithoutInitialization() {

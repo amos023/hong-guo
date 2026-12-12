@@ -27,6 +27,7 @@ class ControlVisibilityManager(private val mutate: (() -> Unit) -> Unit) {
     private data class ChannelState(var channel: ChannelTarget, var visibility: Int)
 
     private val controls = WeakHashMap<View, State>()
+    private val playerRightPanels = WeakHashMap<View, Boolean>()
     private val channelViews = WeakHashMap<View, ChannelState>()
     private val clearHosts = WeakHashMap<View, Int>()
     private val opacityHosts = WeakHashMap<View, Float>()
@@ -59,6 +60,8 @@ class ControlVisibilityManager(private val mutate: (() -> Unit) -> Unit) {
     var mainNavNames: Set<String> = emptySet()
     private var applying = false
     private var lastKeepDanmaku: Boolean? = null
+
+    fun rememberPlayerRightPanel(root: View) { playerRightPanels[root] = true }
 
     fun bind(view: View, target: ControlTarget) {
         if (view in controls) return
@@ -885,7 +888,8 @@ class ControlVisibilityManager(private val mutate: (() -> Unit) -> Unit) {
         var parent = view.parent as? View
         repeat(20) {
             val node = parent ?: return false
-            if (node.javaClass.name == "com.dragon.read.component.shortvideo.impl.rightview.ShortSeriesRightView") return true
+            if (node in playerRightPanels ||
+                node.javaClass.name == "com.dragon.read.component.shortvideo.impl.rightview.ShortSeriesRightView") return true
             parent = node.parent as? View
         }
         return false

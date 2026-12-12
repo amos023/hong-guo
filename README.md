@@ -2,9 +2,9 @@
 
 面向红果短剧的 Xposed / LSPosed 模块，提供控件精简、清屏播放、画质与倍速设置。
 
-安装包名：`com.hmodule` · 应用名称：**果+** · 当前版本：**v1.2.0**
+安装包名：`com.hmodule` · 应用名称：**果+** · 当前版本：**v1.2.1**
 
-[源码仓库](https://github.com/wchunlin1006/HGModule) · [安装包](https://github.com/wchunlin1006/HGModule/releases/tag/v1.2.0) · [Hook JSON](https://github.com/wchunlin1006/HGModule/releases/tag/Adaptation) · [问题反馈](https://github.com/wchunlin1006/HGModule/issues)
+[源码仓库](https://github.com/wchunlin1006/HGModule) · [安装包](https://github.com/wchunlin1006/HGModule/releases/tag/v1.2.1) · [Hook JSON](https://github.com/wchunlin1006/HGModule/releases/tag/Adaptation) · [问题反馈](https://github.com/wchunlin1006/HGModule/issues)
 
 ## 功能
 
@@ -34,7 +34,7 @@
 
 #### 国内版
 
-- 已适配：7.3.2.32、7.3.9.32，其他版本请自测
+- 已适配：7.3.2.32、7.3.9.32、7.4.7.32，其他版本请自测
 
 #### 海外版
 
@@ -50,7 +50,7 @@
 
 ## 构建与测试
 
-环境：JDK 17、Android SDK 36、Gradle Wrapper 9.5.1、Android Gradle Plugin 8.13.0、Kotlin 2.1.0。
+环境：JDK 17、Android SDK 36、Gradle Wrapper 8.13、Android Gradle Plugin 8.13.0、Kotlin 2.1.0。
 
 ```bash
 git clone https://github.com/wchunlin1006/HGModule.git

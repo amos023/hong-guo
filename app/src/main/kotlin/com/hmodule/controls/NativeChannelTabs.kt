@@ -7,21 +7,25 @@ import java.util.WeakHashMap
 
 /** Uses the host's own indicator and text renderers with visible, original-index endpoints. */
 class NativeChannelTabs(
-    tabsClass: Class<*>,
+    private val tabsClass: Class<*>,
     pagerClass: Class<*>,
     private val isChannelPager: (View) -> Boolean,
 ) {
-    private val pagerField = tabsClass.getField("H2")
-    private val titlesField = tabsClass.getField("P0")
-    private val positionField = tabsClass.getField("c")
-    private val offsetField = tabsClass.getField("b")
-    private val animationField = tabsClass.getField("M2")
-    private val scrollField = tabsClass.getField("z")
+    // Validate the known field layout once; never guess names during scroll/draw.
+    private val modern = runCatching { tabsClass.getField("V2").type == pagerClass }.getOrDefault(false)
+    private fun field(legacy: String, current: String, type: Class<*>) =
+        tabsClass.getField(if (modern) current else legacy).also { check(type.isAssignableFrom(it.type)) }
+    private val pagerField = field("H2", "V2", pagerClass)
+    private val titlesField = field("P0", "x1", List::class.java)
+    private val positionField = field("c", "g", Int::class.javaPrimitiveType!!)
+    private val offsetField = field("b", "f", Float::class.javaPrimitiveType!!)
+    private val animationField = field("M2", "o3", Boolean::class.javaPrimitiveType!!)
+    private val scrollField = field("z", "D", Int::class.javaPrimitiveType!!)
     private val container = tabsClass.getMethod("getTabContainer")
     private val selectedPage = pagerClass.getMethod("getCurrentItem")
     private val indicator = tabsClass.getMethod("E", Float::class.javaPrimitiveType,
         Int::class.javaPrimitiveType, Int::class.javaPrimitiveType)
-    private val text = tabsClass.getMethod("J", Float::class.javaPrimitiveType,
+    private val text = tabsClass.getMethod(if (modern) "K" else "J", Float::class.javaPrimitiveType,
         Int::class.javaPrimitiveType, Int::class.javaPrimitiveType)
     private val refreshText = tabsClass.getMethod("H")
     private val verifiedPagers = WeakHashMap<View, WeakReference<View>>()

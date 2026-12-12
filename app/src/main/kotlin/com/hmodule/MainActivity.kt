@@ -278,7 +278,7 @@ class MainActivity : Activity() {
                     minimumHeight = dp(76)
                     setPadding(dp(20), dp(14), dp(20), dp(14))
                     addView(MiuixUi.text(this@MainActivity, "国内版", 16f, p.text))
-                    addView(MiuixUi.text(this@MainActivity, "已适配：7.3.2.32、7.3.9.32，其他版本请自测", 13f, p.secondary).apply {
+                    addView(MiuixUi.text(this@MainActivity, "已适配：7.3.2.32、7.3.9.32、7.4.7.32，其他版本请自测", 13f, p.secondary).apply {
                         setPadding(0, dp(6), 0, 0)
                     })
                     addView(MiuixUi.text(this@MainActivity, "海外版", 16f, p.text).apply {

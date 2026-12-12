@@ -21,7 +21,7 @@ class NativeChannelTabsTest {
         var page = 3
         fun getCurrentItem() = page
     }
-    class Tabs(context: Context, pager: Pager) : HorizontalScrollView(context) {
+    open class Tabs(context: Context, pager: Pager) : HorizontalScrollView(context) {
         @JvmField var H2: Pager = pager
         @JvmField var P0 = listOf("关注", "推荐", "真人剧", "漫剧")
         @JvmField var c = 2
@@ -45,6 +45,16 @@ class NativeChannelTabsTest {
         fun nativeDraw() = E(b, c, (c + 1).coerceAtMost(P0.lastIndex))
     }
 
+    class ModernTabs(context: Context, pager: Pager) : Tabs(context, pager) {
+        @JvmField var V2 = pager
+        @JvmField var x1 = P0
+        @JvmField var g = 2
+        @JvmField var f = 0.5f
+        @JvmField var o3 = false
+        @JvmField var D = 0
+        fun K(progress: Float, start: Int, end: Int) = J(progress, start, end)
+    }
+
     private val policy = ControlPolicy(true, true, setOf(ControlTarget.TOP_TABS),
         allChannels = false, hiddenChannels = setOf(ChannelTarget.LIVE))
 
@@ -60,6 +70,30 @@ class NativeChannelTabsTest {
         // The visible comic tab moves left, while the GONE live tab keeps its old bounds.
         tabs.getTabContainer().getChildAt(3).layout(200, 0, 300, 80)
         return tabs
+    }
+
+    @Test fun renamedHostFieldsKeepIndicatorAndSelectedPageInSync() {
+        val activity = Robolectric.buildActivity(Activity::class.java).setup().get()
+        val tabs = ModernTabs(activity, Pager(activity))
+        activity.setContentView(tabs)
+        repeat(4) { tabs.getTabContainer().addView(View(activity)) }
+        tabs.layout(0, 0, 300, 80)
+        tabs.getTabContainer().layout(0, 0, 300, 80)
+        repeat(4) { tabs.getTabContainer().getChildAt(it).layout(it * 100, 0, (it + 1) * 100, 80) }
+        tabs.getTabContainer().getChildAt(2).visibility = View.GONE
+        tabs.getTabContainer().getChildAt(3).layout(200, 0, 300, 80)
+        tabs.c = 0 // Legacy field must not be used with the current host layout.
+        val renderer = NativeChannelTabs(ModernTabs::class.java, Pager::class.java) { it === tabs.V2 }
+        assertTrue(renderer.scroll(tabs, policy))
+        assertEquals(225f, tabs.indicatorCenter, 0f)
+        assertEquals(0.75f, tabs.weights[3], 0f)
+        assertTrue(renderer.draw(tabs, policy))
+        renderer.settle(tabs, policy)
+        assertEquals(3, tabs.g)
+        assertEquals(0f, tabs.f, 0f)
+        assertEquals(0, tabs.c)
+        tabs.o3 = true
+        assertFalse(renderer.scroll(tabs, policy))
     }
 
     @Test fun scrollAndDrawUseTheSameVisibleEndpointsInsteadOfTheHiddenAdjacentSlot() {

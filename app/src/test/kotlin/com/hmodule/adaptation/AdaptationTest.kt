@@ -43,6 +43,18 @@ class AdaptationTest {
         assertFalse(TargetNames.isSupported(TargetNames.CN_PACKAGE, "7.3.9.32", 73933))
     }
 
+    @Test fun latestHostUsesItsOwnProfileWithoutReplacingOlderMappings() {
+        val profile = AdaptationStore.exact(TargetNames.CN_PACKAGE, "7.4.7.32", 74732)!!
+        assertEquals("CN-7.4.7.32", profile.names.profileId)
+        assertEquals(4, profile.revision)
+        assertEquals("gd5.b0", profile.names.shortHolder)
+        assertEquals("sc5.y", profile.names.resolutionController)
+        assertEquals("favorite", profile.names.controlTargets["i8t"])
+        assertEquals("comment", profile.names.controlTargets["cke"])
+        assertEquals("t65.v", AdaptationStore.exact(TargetNames.CN_PACKAGE, "7.3.9.32", 73932)!!.names.shortHolder)
+        assertNull(AdaptationStore.exact(TargetNames.CN_PACKAGE, "7.4.7.32", 74733))
+    }
+
     @Test fun malformedImportKeepsPreviousValidCacheAndUserSettings() {
         val imported = AdaptationStore.importJson(revised(baseRevision + 1))
         val user = ModuleConfig.local(app)
@@ -121,7 +133,8 @@ class AdaptationTest {
     @Test fun neighbourIsPartialAndNeverCachedAsExact() {
         val neighbour = AdaptationStore.nearest(TargetNames.CN_PACKAGE, "7.3.10.32")!!
         assertEquals("7.3.9.32", neighbour.names.versionName)
-        assertNull(AdaptationStore.nearest(TargetNames.CN_PACKAGE, "7.4.0.32"))
+        assertEquals("7.4.7.32", AdaptationStore.nearest(TargetNames.CN_PACKAGE, "7.4.0.32")!!.names.versionName)
+        assertNull(AdaptationStore.nearest(TargetNames.CN_PACKAGE, "7.5.0.32"))
         assertNull(AdaptationStore.nearest(TargetNames.CN_PACKAGE, "unknown"))
         val n = TargetNames.namesFor(TargetNames.CN_PACKAGE, "7.3.10.32", null, 731032)
         assertTrue(n.profileId.startsWith("COMPAT-"))

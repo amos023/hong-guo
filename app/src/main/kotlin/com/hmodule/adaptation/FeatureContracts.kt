@@ -2,9 +2,9 @@ package com.hmodule.adaptation
 
 import com.hmodule.hooks.TargetNames
 
-data class MemberRequirement(val key: String, val kind: String, val owner: String, val name: String = "",
+data class MemberRequirement(val key: String, val kind: String, val owner: String, val name: String? = "",
     val parameters: List<String>? = emptyList(), val type: String? = null) {
-    fun matches(member: DexMember) = kind == member.kind && owner == member.owner && name == member.name &&
+    fun matches(member: DexMember) = kind == member.kind && owner == member.owner && (name == null || name == member.name) &&
         (parameters == null || parameters == member.parameters) && (type == null || type == member.type)
 }
 
@@ -76,7 +76,10 @@ object FeatureContracts {
             }
             "comments" -> {
                 cls("rightViewAgency", n.rightViewAgency)
-                field("rightView", n.rightViewAgency, "p", "Lcom/dragon/read/component/shortvideo/impl/rightview/ShortSeriesRightView;")
+                // The delegate supplies the obfuscated field name; owner and type remain constrained.
+                if (n.rightViewAgency.isNotBlank()) list.add(MemberRequirement("rightView", "field",
+                    DexMember.objectType(n.rightViewAgency), name = null,
+                    type = "Lcom/dragon/read/component/shortvideo/impl/rightview/ShortSeriesRightView;"))
                 method("rightViewAgencyEventMethod", n.rightViewAgency, n.rightViewAgencyEventMethod, listOf("Landroid/os/Bundle;", "Ljava/lang/String;"))
                 n.doubleTapHandlers.forEachIndexed { i, owner -> cls("handler.$i", owner) }
                 n.doubleTapHandlers.filter { it != n.doubleTapLikeView }.forEachIndexed { i, owner -> method("onDoubleTap.$i", owner, "onDoubleTap", listOf("Landroid/view/MotionEvent;"), "Z") }

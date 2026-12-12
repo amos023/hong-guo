@@ -1400,7 +1400,7 @@ object Hooks {
     }
 
     private fun forcePauseRightAgencyTree(agency: Any) {
-        val rightRoot = findFieldValue(agency, "p") as? View ?: return
+        val rightRoot = rightViewAgencyRoot(agency) ?: return
         forceOnePauseRestoreView(rightRoot)
         scanTreePauseRestore(rightRoot)
 
@@ -1511,6 +1511,7 @@ object Hooks {
             }
             gRightViewAgencies.add(java.lang.ref.WeakReference(agency))
         }
+        rightViewAgencyRoot(agency)
     }
 
     private fun rightViewAgencySnapshot(): List<Any> = synchronized(gRightViewAgencies) {
@@ -1523,7 +1524,19 @@ object Hooks {
         result
     }
 
-    private fun rightViewAgencyRoot(agency: Any): View? = findFieldValue(agency, "p") as? View
+    private fun rightViewAgencyRoot(agency: Any): View? {
+        val field = validatedMembers.firstOrNull {
+            it.kind == "field" && it.owner == com.hmodule.adaptation.DexMember.objectType(gNames.rightViewAgency) &&
+                it.type == "Lcom/dragon/read/component/shortvideo/impl/rightview/ShortSeriesRightView;"
+        }?.name ?: "p"
+        val right = findFieldValue(agency, field) ?: return null
+        if (right is View) return right.also(controlVisibility::rememberPlayerRightPanel)
+        // Newer hosts wrap the native root in a controller rather than extending View.
+        val roots = right.javaClass.declaredFields.filter { View::class.java.isAssignableFrom(it.type) }
+        return roots.singleOrNull()?.let { root ->
+            try { root.isAccessible = true; root.get(right) as? View } catch (_: Exception) { null }
+        }?.also(controlVisibility::rememberPlayerRightPanel)
+    }
 
     private fun isRightViewAgencyVisible(agency: Any): Boolean {
         val rightView = rightViewAgencyRoot(agency) ?: return false
@@ -3319,7 +3332,7 @@ object Hooks {
             ?: TargetNames.namesFor(pkg, detected.first, classLoader, gTargetVersionCode)
         if (gPrefs != null) reloadPreferences()
         validatedMembers = selectedProfile?.features?.filter { featureEnabled(it.id) }?.flatMap { feature ->
-            feature.delegates.filter { it.kind == "method" }.map { com.hmodule.adaptation.DexMember.parse(it.kind, it.descriptor) }
+            feature.delegates.filter { it.kind == "method" || it.kind == "field" }.map { com.hmodule.adaptation.DexMember.parse(it.kind, it.descriptor) }
         }.orEmpty()
         nativePlaybackDrawer.configure(gNames)
         if (checkOnline) com.hmodule.adaptation.RemoteAdaptation.refreshHost(cacheDir, pkg) { profile ->
@@ -3470,7 +3483,8 @@ object Hooks {
             val callback = holder.declaredMethods.single {
                 it.returnType == Void.TYPE && it.parameterTypes.contentEquals(arrayOf(resolution, resolution))
             }
-            val toast = Class.forName("qv4.r\$a", false, classLoader).getDeclaredMethod(
+            val toastClass = if (gNames.profileId == "CN-7.4.7.32") "i15.r\$a" else "qv4.r\$a"
+            val toast = Class.forName(toastClass, false, classLoader).getDeclaredMethod(
                 "b", String::class.java, String::class.java, Int::class.javaPrimitiveType, Int::class.javaPrimitiveType)
             check(toast.returnType == Void.TYPE && java.lang.reflect.Modifier.isStatic(toast.modifiers))
             module.hook(callback).setId("qualityToastScope")
@@ -4327,21 +4341,26 @@ object Hooks {
             val policy = snapshots.getMethod("structuralEqualityPolicy").invoke(null)
             val flag = snapshots.getMethod("mutableStateOf", Any::class.java, mutationPolicy)
                 .invoke(null, gMasterOn && gControlOn && gSidebarGameOn, policy) ?: error("Missing sidebar switch state")
-            val header = Class.forName("com.dragon.read.leftslidepage.m", false, classLoader)
-            val games = Class.forName("com.dragon.read.leftslidepage.i", false, classLoader)
-            val footer = Class.forName("com.dragon.read.leftslidepage.r", false, classLoader)
+            val modernSidebar = gNames.profileId == "CN-7.4.7.32"
+            val header = Class.forName("com.dragon.read.leftslidepage.${if (modernSidebar) "a0" else "m"}", false, classLoader)
+            val games = Class.forName("com.dragon.read.leftslidepage.${if (modernSidebar) "w" else "i"}", false, classLoader)
+            val footer = Class.forName("com.dragon.read.leftslidepage.${if (modernSidebar) "o1" else "r"}", false, classLoader)
             val emptyHeader = header.getConstructor(String::class.java, String::class.java, Boolean::class.javaPrimitiveType)
                 .newInstance("", "", true)
-            val emptyGames = games.getConstructor(header, List::class.java, footer).newInstance(emptyHeader, emptyList<Any>(), null)
+            val emptyGames = if (modernSidebar)
+                games.getConstructor(header, List::class.java, footer, Int::class.javaPrimitiveType)
+                    .newInstance(emptyHeader, emptyList<Any>(), null, 0)
+            else games.getConstructor(header, List::class.java, footer).newInstance(emptyHeader, emptyList<Any>(), null)
             val mask = com.hmodule.controls.HomeSidebarGameState(state, flag, emptyGames)
-            val holder = Class.forName("com.dragon.read.leftslidepage.t", false, classLoader)
-            val constructor = holder.declaredConstructors.single { it.parameterCount == 7 && it.parameterTypes.all { type -> type == state } }
+            val holder = Class.forName("com.dragon.read.leftslidepage.${if (modernSidebar) "q1" else "t"}", false, classLoader)
+            val constructor = holder.declaredConstructors.single { it.parameterCount == (if (modernSidebar) 8 else 7) && it.parameterTypes.all { type -> type == state } }
             module.hook(constructor).setId("homeSidebarGameState")
                 .setExceptionMode(XposedInterface.ExceptionMode.PROTECTIVE).intercept(Hooker { chain ->
                     val args = chain.args.toTypedArray()
-                    val native = args[3]
-                    if (native != null && games.isInstance(state.getMethod("getValue").invoke(native))) {
-                        args[3] = mask.wrap(native)
+                    val getValue = state.getMethod("getValue")
+                    val index = args.indices.singleOrNull { i -> args[i]?.let { games.isInstance(getValue.invoke(it)) } == true }
+                    if (index != null) {
+                        args[index] = mask.wrap(args[index]!!)
                         chain.proceed(args)
                     } else chain.proceed()
                 })
