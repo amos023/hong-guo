@@ -921,6 +921,9 @@ class ControlVisibilityManager(private val mutate: (() -> Unit) -> Unit) {
                 ControlTarget.WATCHING_COUNT else null
         }
         if (profileId == "CN-7.3.2.32") CN_73232_TARGETS[name]?.let { return it }
+        // 7.4.7.32: the shipped profile points fullscreen at l33, but the node that is actually
+        // drawn on the player is jte -- leaving it unbound is why it stayed on screen.
+        if (profileId == "CN-7.4.7.32") CN_74732_TARGETS[name]?.let { return it }
         when (view.javaClass.name.substringAfterLast('.')) {
             "SeriesCommentView" -> return ControlTarget.COMMENT
             "SeriesDiggView" -> return ControlTarget.LIKE
@@ -1208,6 +1211,11 @@ class ControlVisibilityManager(private val mutate: (() -> Unit) -> Unit) {
         private const val SERIES_HEADER_CLASS = "com.dragon.read.component.shortvideo.impl.infoheader.ShortSeriesInfoHeaderView"
         private val INFO_TARGETS = setOf(ControlTarget.SERIES_BANNER, ControlTarget.SERIES_INFO,
             ControlTarget.AUTHOR_DECLARATION, ControlTarget.HOT_COMMENT, ControlTarget.WATCHING_COUNT)
+        /** CN 7.4.7.32 live tree ids the version profile misses. */
+        private val CN_74732_TARGETS = mapOf(
+            "jte" to ControlTarget.FULLSCREEN,
+        )
+
         // Confirmed against the installed CN 7.3.2.32 APK and live player trees.
         private val CN_73232_TARGETS = mapOf(
             "hqm" to ControlTarget.TOP_TABS,
