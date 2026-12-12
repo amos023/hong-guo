@@ -4201,14 +4201,20 @@ object Hooks {
             // the real favorite button (and its star icon) alone.
             ham(android.widget.TextView::class.java, "setText", "hideCollectTip") { chain ->
                 val result = chain.proceed()
-                if (gHideCollectTipOn) {
+                if (gMasterOn) {
                     try {
                         val text = chain.args.getOrNull(0) as? CharSequence
-                        if (text != null && text.length == 4 && text.toString() == "点此收藏") {
-                            val view = chain.thisObject as? View
-                            if (view != null && view.visibility != View.GONE) {
-                                view.visibility = View.GONE
-                                LogUtil.incr("hideCollectTip")
+                        val view = chain.thisObject as? View
+                        if (text != null && view != null) {
+                            if (gHideCollectTipOn && text.length == 4 && text.toString() == "点此收藏") {
+                                if (view.visibility != View.GONE) {
+                                    view.visibility = View.GONE
+                                    LogUtil.incr("hideCollectTip")
+                                }
+                            } else if (controlEffectsActive()) {
+                                // Copy-matched hints ("全屏观看"…) get their text after the view is
+                                // built, so this is the earliest point they can be recognised.
+                                controlVisibility.hideHint(view)
                             }
                         }
                     } catch (_: Throwable) {}
@@ -4278,7 +4284,7 @@ object Hooks {
                                 val result = chain.proceed()
                                 if (gMasterOn && controlEffectsActive()) {
                                     val child = chain.getArg(0) as? View
-                                    if (child != null) controlVisibility.hideHintOnAdd(child)
+                                    if (child != null) controlVisibility.hideHint(child)
                                 }
                                 result
                             })

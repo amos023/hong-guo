@@ -150,16 +150,17 @@ class ControlVisibilityManager(private val mutate: (() -> Unit) -> Unit) {
     }
 
     /**
-     * Add-time path for copy-matched hints. Only the label is inspected, so this stays cheap
-     * enough to run on every addView while heavier targets keep using the sync pass.
+     * Copy-matched hints only become identifiable once their text arrives, which can happen
+     * after the view is added or after it was made visible. Both events call this, and it only
+     * inspects a short label, so it stays cheap on the hot paths.
      */
-    fun hideHintOnAdd(child: View) {
+    fun hideHint(view: View) {
         if (applying || !policy.masterEnabled) return
-        val target = hintTarget(hintLabel(child)) ?: return
-        bind(child, target)
+        val target = hintTarget(hintLabel(view)) ?: return
+        bind(view, target)
         if (!policy.hides(target)) return
         val wanted = hiddenVisibility(target)
-        if (child.visibility != wanted) mutate { child.visibility = wanted }
+        if (view.visibility != wanted) mutate { view.visibility = wanted }
     }
 
     private fun hasTopTabSiblings(view: View): Boolean {
