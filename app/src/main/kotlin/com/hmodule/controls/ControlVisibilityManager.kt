@@ -118,12 +118,48 @@ class ControlVisibilityManager(private val mutate: (() -> Unit) -> Unit) {
             return channelVisibility(state)
         }
         pauseParents[view]?.let { it.visibility = requested; return View.VISIBLE }
+        // Hints such as "全屏观看" are matched by their copy, and the host fills that copy in
+        // before showing them. Binding on a short label keeps the very first show hidden; running
+        // a full identify pass on every setVisibility call is what made the screen stutter.
+        if (controls[view] == null && policy.masterEnabled) {
+            val target = hintTarget(hintLabel(view))
+            if (target != null) bind(view, target)
+        }
         val state = controls[view] ?: return requested
         state.nativeVisibility = requested
         return when {
             policy.hides(state.target) && (view.parent as? View) !in interactionHosts -> hiddenVisibility(state.target)
             else -> requested
         }
+    }
+
+    /** Short copy that identifies a control without a profile id, e.g. "全屏观看". */
+    private fun hintLabel(view: View): String =
+        (view as? TextView)?.text?.toString()?.trim()?.takeIf { it.isNotEmpty() }
+            ?: view.contentDescription?.toString()?.trim().orEmpty()
+
+    private fun hintTarget(label: String): ControlTarget? {
+        if (label.isEmpty() || label.length > 8) return null
+        return when {
+            label == "全屏观看" || label == "全屏播放" -> ControlTarget.FULLSCREEN
+            label.startsWith("作者声明") -> ControlTarget.AUTHOR_DECLARATION
+            label == "热评" -> ControlTarget.HOT_COMMENT
+            label == "游戏中心" -> ControlTarget.GAME_CENTER
+            else -> null
+        }
+    }
+
+    /**
+     * Add-time path for copy-matched hints. Only the label is inspected, so this stays cheap
+     * enough to run on every addView while heavier targets keep using the sync pass.
+     */
+    fun hideHintOnAdd(child: View) {
+        if (applying || !policy.masterEnabled) return
+        val target = hintTarget(hintLabel(child)) ?: return
+        bind(child, target)
+        if (!policy.hides(target)) return
+        val wanted = hiddenVisibility(target)
+        if (child.visibility != wanted) mutate { child.visibility = wanted }
     }
 
     private fun hasTopTabSiblings(view: View): Boolean {

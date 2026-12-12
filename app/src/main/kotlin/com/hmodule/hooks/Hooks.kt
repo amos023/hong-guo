@@ -4244,6 +4244,7 @@ object Hooks {
             val translationYMethod = Class.forName("android.view.View", false, classLoader)
                 .getDeclaredMethod("setTranslationY", Float::class.javaPrimitiveType)
             var visibilityHook: XposedInterface.HookHandle? = null
+            var addViewHook: XposedInterface.HookHandle? = null
             var alphaHook: XposedInterface.HookHandle? = null
             var translationYHook: XposedInterface.HookHandle? = null
             reconcileControlVisibilityHook = reconcile@{
@@ -4251,14 +4252,38 @@ object Hooks {
                     (controlEffectsActive() || gMasterOn && gRefreshOff)
                 if (!shouldInstall) {
                     visibilityHook?.unhook()
+                    addViewHook?.unhook()
                     alphaHook?.unhook()
                     translationYHook?.unhook()
                     visibilityHook = null
+                    addViewHook = null
                     alphaHook = null
                     translationYHook = null
                     return@reconcile
                 }
                 if (visibilityHook != null && alphaHook != null && translationYHook != null) return@reconcile
+                if (addViewHook == null) {
+                    // Copy-matched hints ("全屏观看"…) only carry their text once the row is added,
+                    // so hiding them here keeps them out of the frame the host is about to draw.
+                    try {
+                        val addViewMethod = Class.forName("android.view.ViewGroup", false, classLoader)
+                            .getDeclaredMethod(
+                                "addView", View::class.java, Int::class.javaPrimitiveType,
+                                ViewGroup.LayoutParams::class.java
+                            )
+                        addViewHook = module.hook(addViewMethod)
+                            .setId("guoplusHideHintOnAdd")
+                            .setExceptionMode(XposedInterface.ExceptionMode.PROTECTIVE)
+                            .intercept(Hooker { chain ->
+                                val result = chain.proceed()
+                                if (gMasterOn && controlEffectsActive()) {
+                                    val child = chain.getArg(0) as? View
+                                    if (child != null) controlVisibility.hideHintOnAdd(child)
+                                }
+                                result
+                            })
+                    } catch (_: Throwable) {}
+                }
                 visibilityHook = module.hook(visibilityMethod)
                     .setId("guoplusVisibility")
                     .setExceptionMode(XposedInterface.ExceptionMode.PROTECTIVE)
