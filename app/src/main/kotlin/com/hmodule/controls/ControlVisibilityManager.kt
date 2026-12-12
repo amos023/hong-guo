@@ -118,10 +118,6 @@ class ControlVisibilityManager(private val mutate: (() -> Unit) -> Unit) {
             return channelVisibility(state)
         }
         pauseParents[view]?.let { it.visibility = requested; return View.VISIBLE }
-        // The host shows a freshly inflated control before the first sync runs, which reads as a
-        // flash of the very widget the user asked to hide. Identify it right here so even the
-        // first setVisibility(VISIBLE) is answered with the hidden value.
-        if (controls[view] == null && policy.masterEnabled) identify(view)?.let { bind(view, it) }
         val state = controls[view] ?: return requested
         state.nativeVisibility = requested
         return when {
@@ -414,7 +410,17 @@ class ControlVisibilityManager(private val mutate: (() -> Unit) -> Unit) {
     }
 
     /** The native layout counts VISIBLE children, including inside its super measurement. */
+    /** Hosts whose first layout already triggered a sync; keeps the cost to one pass. */
+    private val measuredHosts = WeakHashMap<View, Boolean>()
+
     fun withInteractionMeasurement(host: ViewGroup, measure: () -> Any?): Any? {
+        // The first layout of the player runs before its first frame is drawn, so syncing
+        // here hides the rows on that very frame instead of one frame later -- which is the
+        // flash seen when walking in from the home page.
+        if (measuredHosts.put(host, true) == null) {
+            val root = host.rootView
+            if (root != null && root !== host) sync(root)
+        }
         val slots = (0 until host.childCount).map(host::getChildAt).filter {
             val state = controls[it]
             state != null && state.target in INTERACTION_TARGETS && policy.hides(state.target) &&
