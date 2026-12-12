@@ -38,6 +38,7 @@ import com.hmodule.controls.PlaybackDrawer
 import com.hmodule.controls.NativePlaybackDrawer
 import com.hmodule.controls.DoubleTapAction
 import com.hmodule.controls.DoubleTapRouter
+import com.hmodule.controls.DoubleTapZone
 import com.hmodule.controls.CoalescedViewSyncScheduler
 import io.github.libxposed.api.XposedInterface
 import io.github.libxposed.api.XposedInterface.Hooker
@@ -181,6 +182,9 @@ object Hooks {
     private const val DEFAULT_SPEED_VALUE_PREF = "default_speed_value"
     private val DEFAULT_SPEED_OPTIONS = floatArrayOf(0.75f, 1.0f, 1.25f, 1.5f, 1.75f, 2.0f, 3.0f)
     private var gDoubleTapCommentOn = false
+    /** Action used for a double tap in the upper third / lower two thirds; user selectable. */
+    private var gDoubleTapTopAction = DoubleTapAction.CLEAN_SCREEN
+    private var gDoubleTapBottomAction = DoubleTapAction.COMMENT
     private var gKeepDanmaku = true
 
     private var gOledProtectOn = false
@@ -411,6 +415,8 @@ object Hooks {
         gDefaultSpeedOn = gPrefs!!.getBoolean(DEFAULT_SPEED_PREF, false) && featureEnabled("speed")
         gDefaultSpeed = normalizeDefaultSpeed(gPrefs!!.getFloat(DEFAULT_SPEED_VALUE_PREF, 1.0f))
         gDoubleTapCommentOn = gPrefs!!.getBoolean("double_tap_comment", false) && featureEnabled("comments")
+        gDoubleTapTopAction = doubleTapActionPref("double_tap_top_action", "clean")
+        gDoubleTapBottomAction = doubleTapActionPref("double_tap_bottom_action", "comment")
         gKeepDanmaku = gPrefs!!.getBoolean("keep_danmaku", true)
         gOledProtectOn = gPrefs!!.getBoolean("oled_protect", false) && featureEnabled("brightness")
         gNotificationMenuOn = gPrefs!!.getBoolean("notification_menu", false)
@@ -1597,16 +1603,22 @@ object Hooks {
         return false
     }
 
+    /** "clean" toggles clean-screen; anything else opens the comment panel. */
+    private fun doubleTapActionPref(key: String, fallback: String): DoubleTapAction =
+        if (gPrefs?.getString(key, fallback) == "clean") DoubleTapAction.CLEAN_SCREEN
+        else DoubleTapAction.COMMENT
+
     private fun doubleTapAction(event: android.view.MotionEvent): DoubleTapAction {
         val activity = gCurrentActivity
         val bounds = try {
             if (Build.VERSION.SDK_INT >= 30) activity?.windowManager?.currentWindowMetrics?.bounds
             else null
         } catch (_: Throwable) { null }
-        val left = bounds?.left ?: 0
-        val width = bounds?.width() ?: activity?.resources?.displayMetrics?.widthPixels ?: 0
-        val rawX = if (event.rawX != 0f) event.rawX else event.x
-        return DoubleTapRouter.action(rawX, left, width)
+        val top = bounds?.top ?: 0
+        val height = bounds?.height() ?: activity?.resources?.displayMetrics?.heightPixels ?: 0
+        val rawY = if (event.rawY != 0f) event.rawY else event.y
+        return if (DoubleTapRouter.zone(rawY, top, height) == DoubleTapZone.TOP) gDoubleTapTopAction
+        else gDoubleTapBottomAction
     }
 
     private fun registerShortSeriesFragment(fragment: Any?) {

@@ -55,6 +55,34 @@ object FeatureSettings {
             ui.addRow(group, row)
             return row to summary
         }
+        fun doubleTapLabel(key: String, fallback: String) =
+            if (prefs.getString(key, fallback) == "clean") "切换清屏" else "打开评论"
+
+        fun doubleTapRow(title: String, key: String, fallback: String) {
+            val row = ui.settingsTitle(activity, title).apply {
+                setPadding(ui.dp(activity, 32), ui.dp(activity, 14), ui.dp(activity, 16), ui.dp(activity, 14))
+                background = ui.ripple(activity)
+            }
+            row.addView(android.view.View(activity), LinearLayout.LayoutParams(0, 1, 1f))
+            val value = ui.text(activity, doubleTapLabel(key, fallback), 15f, p.secondary)
+            row.addView(value)
+            row.setOnClickListener {
+                val options = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
+                lateinit var dialog: Dialog
+                for ((label, stored) in listOf("打开评论" to "comment", "切换清屏" to "clean")) {
+                    options.addView(ui.text(activity, label, 16f, p.text).apply {
+                        minimumHeight = ui.dp(activity, 50); gravity = Gravity.CENTER_VERTICAL
+                        background = ui.ripple(activity)
+                        setOnClickListener {
+                            prefs.edit().putString(key, stored).apply()
+                            value.text = doubleTapLabel(key, fallback); changed(); dialog.dismiss()
+                        }
+                    })
+                }
+                dialog = ui.showPopup(activity, title, options)
+            }
+            ui.addRow(group, row)
+        }
         section("模块控制")
         toggle("总开关", "所用功能的总控制开关", "master_on")
         section("界面精简")
@@ -117,7 +145,9 @@ object FeatureSettings {
             }
             dialog = ui.showPopup(activity, "默认倍速", options)
         }
-        toggle("双击评论", "双击屏幕任意位置打开评论，不再触发双击清屏", "double_tap_comment")
+        toggle("双击评论", "双击屏幕打开评论或切换清屏，上下区域可分别设置", "double_tap_comment")
+        doubleTapRow("双击上部 1/3", "double_tap_top_action", "clean")
+        doubleTapRow("双击下部 2/3", "double_tap_bottom_action", "comment")
         toggle("禁用下拉刷新", "禁用下拉手势，并折叠下拉刷新提示区域", "pull_refresh")
         toggle("顶部下滑拦截", "拦截从屏幕顶部（状态栏）区域向下滑的手势", "top_zone")
         section("内容与账号")

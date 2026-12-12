@@ -2,11 +2,16 @@ package com.hmodule.controls
 
 enum class DoubleTapAction { CLEAN_SCREEN, COMMENT }
 
+/** Upper third vs. the remaining lower two thirds of the player window. */
+enum class DoubleTapZone { TOP, BOTTOM }
+
 object DoubleTapRouter {
     /**
-     * Full-screen double tap opens the comment panel. The left/right split is
-     * intentionally gone: clean screen keeps its own entry and no longer
-     * competes with the comment gesture.
+     * Splits the player vertically: a double tap in the upper third is TOP, everything below is
+     * BOTTOM. Which action each zone runs is a user setting, read by the hook.
      */
-    fun action(rawX: Float, windowLeft: Int, windowWidth: Int): DoubleTapAction = DoubleTapAction.COMMENT
+    fun zone(rawY: Float, windowTop: Int, windowHeight: Int): DoubleTapZone {
+        if (windowHeight <= 0) return DoubleTapZone.BOTTOM
+        return if (rawY < windowTop + windowHeight / 3f) DoubleTapZone.TOP else DoubleTapZone.BOTTOM
+    }
 }
