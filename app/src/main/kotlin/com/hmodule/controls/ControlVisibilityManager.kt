@@ -898,6 +898,9 @@ class ControlVisibilityManager(private val mutate: (() -> Unit) -> Unit) {
         if (view.javaClass.name in COIN_REWARD_CLASSES) return ControlTarget.COIN_REWARD
         if (view.javaClass.name == SERIES_BANNER_CLASS && insideSeriesInfoHeader(view))
             return ControlTarget.SERIES_BANNER
+        // AnnieX cards are the e-commerce / operation pendants; the "用券购" banner inside the
+        // series info header is one of them. Match the semantic wrapper, not the Lynx leaves.
+        if (view.javaClass.name in AD_CARD_CLASSES) return ControlTarget.AD_CARD
         // This Compose host owns the avatar and follow badge. The same component is
         // also used outside playback, so only bind it under the native right panel.
         if (view.javaClass.name in AUTHOR_FOLLOW_CLASSES && insidePlayerRightPanel(view))
@@ -1207,6 +1210,10 @@ class ControlVisibilityManager(private val mutate: (() -> Unit) -> Unit) {
             "com.dragon.read.polaris.novelug.pendant.a",
             // 7.3.9.x uses a Compose pendant host outside the player right panel.
             "com.bytedance.ug.sdk.kmp.novel.pendant.w")
+        private val AD_CARD_CLASSES = setOf(
+            "com.dragon.read.pages.bullet.AnnieXLynxCardView",
+            "com.dragon.read.component.shortvideo.impl.sameproduct.aiseed.i0",
+        )
         private const val SERIES_BANNER_CLASS = "com.dragon.read.component.shortvideo.impl.infoheader.WrapWidthLinearLayout"
         private const val SERIES_HEADER_CLASS = "com.dragon.read.component.shortvideo.impl.infoheader.ShortSeriesInfoHeaderView"
         private val INFO_TARGETS = setOf(ControlTarget.SERIES_BANNER, ControlTarget.SERIES_INFO,

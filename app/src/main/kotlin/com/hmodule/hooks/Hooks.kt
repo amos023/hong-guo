@@ -69,7 +69,11 @@ object Hooks {
     private val nativePlaybackDrawer = NativePlaybackDrawer(::controlPolicy) { showPanel(null) }
 
     private fun controlPolicy(): ControlPolicy = ControlPolicy(
-        gMasterOn, gControlOn && featureEnabled("controls"), controlSettings?.selected() ?: emptySet(),
+        gMasterOn, gControlOn && featureEnabled("controls"),
+        (controlSettings?.selected() ?: emptySet()).let { sel ->
+            // 「拦截广告 / 挂件」也管电商 Lynx 卡片，用户不必再单独勾一项。
+            if (gAdOn) sel + ControlTarget.AD_CARD else sel
+        },
         gRestoreControlsOnPause && featureEnabled("playback"), gVideoPaused,
         if (featureEnabled("controls")) gControlOpacity else 100,
         gCleanScreenOn && featureEnabled("playback") && featureEnabled("controls"),

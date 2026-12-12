@@ -24,6 +24,8 @@ enum class ControlTarget(val key: String, val title: String, val section: String
     SERIES_INFO("series_info", "标题与作品信息", "短剧信息"),
     AUTHOR_DECLARATION("author_declaration", "作者声明", "短剧信息"),
     HOT_COMMENT("hot_comment", "热门评论", "短剧信息"),
+    /** E-commerce / operation cards drawn by the AnnieX (Lynx) pipeline. */
+    AD_CARD("ad_card", "电商广告卡片", "短剧信息"),
     WATCHING_COUNT("watching_count", "追剧人数", "短剧信息"),
     HOME("home", "首页标签", "底部导航"),
     THEATER("theater", "剧场标签", "底部导航"),

@@ -12,7 +12,9 @@ android {
         minSdk 29
         targetSdk 34
         versionCode 5
-        versionName "v1.2.1"
+        // CI 构建自动带上提交号，本地构建保持干净版本号
+        def ciSha = System.getenv("GITHUB_SHA") ?: ""
+        versionName "v1.2.1" + (ciSha.length() >= 7 ? " (" + ciSha.substring(0, 7) + ")" : "")
         buildConfigField 'long', 'BUILD_TIME_MS', "${System.currentTimeMillis()}L"
 
         testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
