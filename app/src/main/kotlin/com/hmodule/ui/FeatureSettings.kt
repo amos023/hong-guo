@@ -122,6 +122,10 @@ object FeatureSettings {
         toggle("顶部下滑拦截", "拦截从屏幕顶部（状态栏）区域向下滑的手势", "top_zone")
         section("内容与账号")
         toggle("拦截广告 / 挂件", "拦截已适配的广告层、金宝箱和悬浮挂件", "ad_block")
+        toggle("屏蔽直播", "首页与剧场信息流里插入的直播间卡片，开启后不再出现",
+            com.hmodule.controls.ControlSettings.BLOCK_LIVE_FEED_KEY)
+        toggle("收藏引导提示", "播放时浮在标题旁的「点此收藏」提示，开启后不再弹出",
+            com.hmodule.controls.ControlSettings.HIDE_COLLECT_TIP_KEY, defaultChecked = true)
         toggle("解锁 VIP", "启用已适配的 VIP 状态 Hook", "vip_unlock")
         toggle("显示 VIP 图标", "控制 VIP 图标相关显示逻辑", "vip_icon")
         return ScrollView(activity).apply { isVerticalScrollBarEnabled = false; addView(content) }

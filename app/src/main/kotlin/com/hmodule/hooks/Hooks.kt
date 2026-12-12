@@ -51,6 +51,8 @@ object Hooks {
     private var gMasterOn = false
     private var gStatusOn = false
     private var gControlOn = false
+    private var gBlockLiveFeedOn = false
+    private var gHideCollectTipOn = false
     private var gCleanScreenOn = false
     private var gControlOpacity = 100
     private var controlSettings: ControlSettings? = null
@@ -393,6 +395,8 @@ object Hooks {
         gControlOpacity = controlSettings?.opacityPercent() ?: 100
         gStatusOn = gPrefs!!.getBoolean("status_bar", false)
         gControlOn = gPrefs!!.getBoolean("control_hide", false) && featureEnabled("controls")
+        gBlockLiveFeedOn = gPrefs!!.getBoolean(ControlSettings.BLOCK_LIVE_FEED_KEY, false)
+        gHideCollectTipOn = gPrefs!!.getBoolean(ControlSettings.HIDE_COLLECT_TIP_KEY, true)
         gSidebarGameOn = gPrefs!!.getBoolean(ControlTarget.GAME_CENTER.preferenceKey, false)
         gCleanScreenOn = gPrefs!!.getBoolean("guoplus_clean_screen", false) && featureEnabled("playback") && featureEnabled("controls")
         gTopZoneOn = gPrefs!!.getBoolean("top_zone", false)
@@ -3289,6 +3293,68 @@ object Hooks {
         return null to -1L
     }
 
+    /**
+     * The live holder is usually bound long before it is attached to its pager, and the parent
+     * chain only becomes walkable after the attach. Fire the check right at that moment instead
+     * of waiting for the poll timer, which is what left the opening cards visible.
+     */
+    private fun watchLivePageAttach(itemView: View) {
+        itemView.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+            override fun onViewAttachedToWindow(v: View) {
+                v.removeOnAttachStateChangeListener(this)
+                nudgePastLivePage(v, attempt = 1)
+            }
+
+            override fun onViewDetachedFromWindow(v: View) {}
+        })
+    }
+
+    /**
+     * Walks up to the hosting ViewPager2 and advances one page past a live card, retrying for a
+     * couple of seconds so a holder that is still attaching does not slip through.
+     */
+    private fun nudgePastLivePage(itemView: View, attempt: Int) {
+        if (attempt == 0) watchLivePageAttach(itemView)
+        mainHandler.postDelayed({
+            var node: View? = itemView
+            var pager: View? = null
+            var recycler: View? = null
+            var hops = 0
+            while (node != null && hops < 12) {
+                val name = node.javaClass.name
+                if (name == "androidx.viewpager2.widget.ViewPager2") {
+                    pager = node
+                    break
+                }
+                if (recycler == null && node is ViewGroup && name.endsWith("RecyclerView")) recycler = node
+                node = node.parent as? View
+                hops++
+            }
+            val pagerView = pager
+            if (pagerView == null) {
+                if (attempt < 20) nudgePastLivePage(itemView, attempt + 1)
+                return@postDelayed
+            }
+            try {
+                val cls = pagerView.javaClass
+                val current = cls.getMethod("getCurrentItem").invoke(pagerView) as Int
+                // Skip only while the card is still the page the user is looking at, so several
+                // pending nudges cannot roll past pages the user already moved away from.
+                val position = try {
+                    recycler?.javaClass
+                        ?.getMethod("getChildAdapterPosition", View::class.java)
+                        ?.invoke(recycler, itemView) as? Int ?: -1
+                } catch (_: Throwable) { -1 }
+                if (position >= 0 && position != current) return@postDelayed
+                cls.getMethod("setCurrentItem", Int::class.javaPrimitiveType)
+                    .invoke(pagerView, current + 1)
+                LogUtil.incr("blockLiveSkip")
+            } catch (_: Throwable) {
+                if (attempt < 20) nudgePastLivePage(itemView, attempt + 1)
+            }
+        }, if (attempt == 0) 60L else 150L)
+    }
+
     fun installBusinessHooks(module: MainHook, classLoader: ClassLoader, pkg: String, targetInfo: android.content.pm.ApplicationInfo? = null, checkOnline: Boolean = false) {
         LogUtil.info("── installBusinessHooks ── pkg=$pkg")
         gTargetIdSet.clear()
@@ -4091,6 +4157,54 @@ object Hooks {
             } catch (_: Throwable) {}
             LogUtil.info("  ✓ 下载数量限制对象 Hook xh5.f")
         } catch (_: Throwable) {}
+
+        try {
+            val factory = Class.forName("n65.o1", false, classLoader)
+            val liveHolder = Class.forName("com.dragon.read.component.shortvideo.impl.live.j", false, classLoader)
+            ham(factory, "createHolder", "blockLiveFeedHolder") { chain ->
+                val holder = chain.proceed()
+                if (gMasterOn && gBlockLiveFeedOn && holder != null &&
+                    holder.javaClass.name == liveHolder.name) {
+                    LogUtil.incr("blockLiveCard")
+                }
+                holder
+            }
+            ham(liveHolder, "onBind", "blockLiveFeedBind") { chain ->
+                val result = chain.proceed()
+                if (gMasterOn && gBlockLiveFeedOn) {
+                    try {
+                        val holder = chain.thisObject
+                        val itemView = holder.javaClass.getField("itemView").get(holder) as? View
+                        if (itemView != null) nudgePastLivePage(itemView, attempt = 0)
+                    } catch (_: Throwable) {}
+                }
+                result
+            }
+            LogUtil.info("  ✓ 屏蔽直播卡片 ${factory.name}")
+        } catch (e: Throwable) { LogUtil.warn("  屏蔽直播 Hook 不可用: ${e.javaClass.simpleName}: ${e.message}") }
+
+        try {
+            // The player floats a "点此收藏" nudge over the title while watching. It arrives as
+            // plain TextView text, so matching the string there drops only the nudge and leaves
+            // the real favorite button (and its star icon) alone.
+            ham(android.widget.TextView::class.java, "setText", "hideCollectTip") { chain ->
+                val result = chain.proceed()
+                if (gHideCollectTipOn) {
+                    try {
+                        val text = chain.args.getOrNull(0) as? CharSequence
+                        if (text != null && text.length == 4 && text.toString() == "点此收藏") {
+                            val view = chain.thisObject as? View
+                            if (view != null && view.visibility != View.GONE) {
+                                view.visibility = View.GONE
+                                LogUtil.incr("hideCollectTip")
+                            }
+                        }
+                    } catch (_: Throwable) {}
+                }
+                result
+            }
+            LogUtil.info("  ✓ 收藏引导提示")
+        } catch (e: Throwable) { LogUtil.warn("  收藏引导提示 Hook 不可用: ${e.javaClass.simpleName}: ${e.message}") }
 
         try { val c = Class.forName("com.dragon.read.component.biz.impl.BsGoldBoxServiceImpl", false, classLoader); ham(c, "tryAttach", "gb") { chain -> if (gMasterOn && gAdOn) null else chain.proceed() }; LogUtil.info("  ✓ goldBox") } catch (e: Exception) { LogUtil.warn("  BsGoldBoxServiceImpl 未找到") }
         try { val c = Class.forName("com.bytedance.ug.sdk.novel.pendant.PlanPendantServiceImpl", false, classLoader); ham(c, "triggerEvent", "pd") { chain -> if (gMasterOn && gAdOn) null else chain.proceed() }; LogUtil.info("  ✓ pendant") } catch (e: Exception) { LogUtil.warn("  PlanPendantServiceImpl 未找到") }

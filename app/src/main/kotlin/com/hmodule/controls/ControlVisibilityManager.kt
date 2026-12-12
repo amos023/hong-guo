@@ -78,6 +78,7 @@ class ControlVisibilityManager(private val mutate: (() -> Unit) -> Unit) {
         if (applying) return
         applying = true
         try {
+            activeTouchHosts.clear()
             if (!policy.clearsAll || lastKeepDanmaku != policy.keepDanmaku) {
                 restoreClearHosts(); restoreBackdrops()
             }
@@ -101,6 +102,7 @@ class ControlVisibilityManager(private val mutate: (() -> Unit) -> Unit) {
             reflowInteractions(root)
             reflowBottomTabs(root)
             if (policy.clearsAll) hideClearHosts(root)
+            restoreReleasedTouch()
         } finally { applying = false }
     }
 
@@ -592,7 +594,61 @@ class ControlVisibilityManager(private val mutate: (() -> Unit) -> Unit) {
             if (view.visibility != visibility) { view.visibility = visibility; view.requestLayout() }
             if (view.alpha != alpha) view.alpha = alpha
         }
+        if (hide) releaseTouch(view, state.target)
         state.hidden = hide
+    }
+
+    /** Views whose click/long-click we cleared so a hidden row stops eating player gestures. */
+    private class TouchBaseline(val clickable: Boolean, val longClickable: Boolean)
+
+    private val touchReleased = WeakHashMap<View, TouchBaseline>()
+    private val activeTouchHosts = mutableSetOf<View>()
+    private val touchProbed = WeakHashMap<View, Boolean>()
+
+    /**
+     * An INVISIBLE row keeps its measured height, but the host that carries it can still be
+     * clickable itself and swallows the long press aimed at the player. Clearing the host's
+     * clickability lets the touch fall through to the video layer underneath.
+     */
+    private fun releaseTouch(view: View, target: ControlTarget) {
+        if (touchProbed.put(view, true) == null) {
+            val chain = StringBuilder()
+            var node: View? = view
+            var hops = 0
+            while (node != null && hops < 4) {
+                chain.append(" <- ").append(node.javaClass.simpleName)
+                    .append("[click=").append(node.isClickable)
+                    .append(",long=").append(node.isLongClickable)
+                    .append(",vis=").append(node.visibility)
+                    .append(",kids=").append((node as? ViewGroup)?.childCount ?: -1).append(']')
+                node = node.parent as? View
+                hops++
+            }
+            LogUtil.info("触摸探针 | ${target.key}$chain")
+        }
+        var host: View? = view.parent as? View
+        var hops = 0
+        while (host != null && hops < 3) {
+            if (host.isClickable || host.isLongClickable) {
+                if (host !in touchReleased) touchReleased[host] = TouchBaseline(host.isClickable, host.isLongClickable)
+                host.isClickable = false
+                host.isLongClickable = false
+            }
+            activeTouchHosts.add(host)
+            host = host.parent as? View
+            hops++
+        }
+    }
+
+    /** Gives clickability back to hosts that no longer carry a hidden control. */
+    private fun restoreReleasedTouch() {
+        for ((host, baseline) in touchReleased.entries.toList()) {
+            if (host in activeTouchHosts) continue
+            host.isClickable = baseline.clickable
+            host.isLongClickable = baseline.longClickable
+            touchReleased.remove(host)
+        }
+        activeTouchHosts.clear()
     }
 
     private fun syncInteractionHosts(root: View) {

@@ -192,5 +192,9 @@ class ControlSettings(private val preferences: SharedPreferences) {
     companion object {
         const val OPACITY_KEY = "guoplus_control_opacity"
         const val ALL_CHANNELS_KEY = "guoplus_hide_all_channels"
+        /** Removes the live-room cards the short-video feed interleaves with episodes. */
+        const val BLOCK_LIVE_FEED_KEY = "block_live_feed"
+        /** Drops the "点此收藏" nudge the player floats over the title while watching. */
+        const val HIDE_COLLECT_TIP_KEY = "hide_collect_tip"
     }
 }
