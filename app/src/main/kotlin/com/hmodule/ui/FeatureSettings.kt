@@ -117,7 +117,7 @@ object FeatureSettings {
             }
             dialog = ui.showPopup(activity, "默认倍速", options)
         }
-        toggle("双击评论 / 清屏", "右半屏双击打开评论，左半屏双击切换清屏播放", "double_tap_comment")
+        toggle("双击评论", "双击屏幕任意位置打开评论，不再触发双击清屏", "double_tap_comment")
         toggle("禁用下拉刷新", "禁用下拉手势，并折叠下拉刷新提示区域", "pull_refresh")
         toggle("顶部下滑拦截", "拦截从屏幕顶部（状态栏）区域向下滑的手势", "top_zone")
         section("内容与账号")
