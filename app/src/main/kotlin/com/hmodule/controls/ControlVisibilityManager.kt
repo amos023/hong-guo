@@ -161,6 +161,13 @@ class ControlVisibilityManager(private val mutate: (() -> Unit) -> Unit) {
         if (!policy.hides(target)) return
         val wanted = hiddenVisibility(target)
         if (view.visibility != wanted) mutate { view.visibility = wanted }
+        // The fullscreen nudge is an icon plus its label inside one small row. Hiding only the
+        // label leaves the icon on screen, which reads as a button that never goes away.
+        if (target != ControlTarget.FULLSCREEN) return
+        val host = view.parent as? ViewGroup ?: return
+        if (host.childCount > 3) return
+        bind(host, target)
+        if (host.visibility != wanted) mutate { host.visibility = wanted }
     }
 
     private fun hasTopTabSiblings(view: View): Boolean {
