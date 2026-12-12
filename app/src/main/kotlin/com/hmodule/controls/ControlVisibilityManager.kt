@@ -118,6 +118,10 @@ class ControlVisibilityManager(private val mutate: (() -> Unit) -> Unit) {
             return channelVisibility(state)
         }
         pauseParents[view]?.let { it.visibility = requested; return View.VISIBLE }
+        // The host shows a freshly inflated control before the first sync runs, which reads as a
+        // flash of the very widget the user asked to hide. Identify it right here so even the
+        // first setVisibility(VISIBLE) is answered with the hidden value.
+        if (controls[view] == null && policy.masterEnabled) identify(view)?.let { bind(view, it) }
         val state = controls[view] ?: return requested
         state.nativeVisibility = requested
         return when {
